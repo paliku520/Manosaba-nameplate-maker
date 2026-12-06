@@ -73,12 +73,11 @@
         file: 'assets/fonts/SourceHanSerifSC.otf',
       },
     ],
-    // 「自动」模式下按界面语言挑选字体：中文用思源宋体，日文 / 英文用筑紫明朝
+    // 「自动」模式：只有中文用 SourceHanSerifSC，其余语言一律用 TsukushiMincho
     fontByLang: {
       zh_CN: 'SourceHanSerifSC',
-      ja_JP: 'TsukushiMincho',
-      en_US: 'TsukushiMincho',
     },
+    defaultFont: 'TsukushiMincho',
   };
 
   const LEVELS = ['surname_head', 'given_head', 'rest'];
@@ -261,7 +260,7 @@
 
   /** 某语言推荐使用的字体 id */
   function preferredFont(lang) {
-    return CONFIG.fontByLang[lang] || CONFIG.fonts[0].id;
+    return CONFIG.fontByLang[lang] || CONFIG.defaultFont;
   }
 
   /**
@@ -706,7 +705,6 @@
         theme: state.theme,
         surname: state.surname,
         given: state.given,
-        font: state.font,
         headColor: state.headColor,
       }));
     } catch (e) { /* file:// 下可能不可用，忽略 */ }
@@ -1309,12 +1307,13 @@
 
   function restorePrefs() {
     const prefs = loadPrefs();
+    // 字体不做持久化：清掉旧版本留下的 font 字段，每次打开都从 auto 开始
+    if (Object.prototype.hasOwnProperty.call(prefs, 'font')) {
+      delete prefs.font;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch (e) { /* 忽略 */ }
+    }
     if (typeof prefs.surname === 'string') state.surname = prefs.surname.slice(0, 16);
     if (typeof prefs.given === 'string') state.given = prefs.given.slice(0, 16);
-    if (typeof prefs.font === 'string'
-        && (prefs.font === 'auto' || CONFIG.fonts.some((f) => f.id === prefs.font))) {
-      state.font = prefs.font;
-    }
     if (typeof prefs.headColor === 'string') {
       state.headColor = parseColor(prefs.headColor) || '';
     }

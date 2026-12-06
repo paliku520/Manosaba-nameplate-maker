@@ -45,7 +45,7 @@
 - 生成 / 复制 / 保存三个按钮；`Ctrl`（macOS 为 `⌘`）+ `Enter` 快捷生成
 - 修改姓名、字体或颜色后提示「请重新生成预览」
 - 导出全尺寸 PNG 下载（文件名 = 姓氏 + 名字）或直接复制到剪贴板
-- 姓名、字体、首字颜色、语言与主题自动保存，下次打开自动恢复
+- 姓名、首字颜色、语言与主题自动保存；字体不做持久化，每次打开都从「自动」开始
 - 页脚集中展示免责声明、版权、MIT License 与 GitHub 仓库链接
 - 响应式布局，手机 / 平板可用
 
@@ -94,15 +94,16 @@ python -m http.server 8000
 
 ### 自动字体选择
 
-`js/app.js` 的 `CONFIG.fontByLang` 定义了语言 → 字体映射：
+规则只有一条：**中文用 `SourceHanSerifSC.otf`，其他所有语言用 `TsukushiMincho.otf`**。
+对应 `js/app.js` 的 `CONFIG.fontByLang`（只有 `zh_CN` 一条）和 `CONFIG.defaultFont`：
 
 | 界面语言 | 自动选择的字体 |
 | --- | --- |
 | 中文（`zh_CN`） | `SourceHanSerifSC` |
-| 日本語（`ja_JP`） | `TsukushiMincho` |
-| English（`en_US`） | `TsukushiMincho` |
+| 其他全部语言（日文、英文及任何未列出的语言） | `TsukushiMincho` |
 
-默认字体选择为「自动」。在下拉里手动选过某个字体后，切换语言不会覆盖该选择；
+默认字体选择为「自动」，且**不写入 localStorage**——刷新或下次打开都会回到自动模式。
+当前会话内在下拉里手动选过某个字体后，切换语言不会覆盖该选择；
 若目标字体恰好加载失败，会依次回退到推荐字体和第一个可用字体。
 
 ## 素材说明
