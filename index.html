@@ -226,6 +226,9 @@
         <button type="button" class="info-tab" role="tab" data-tab="license"
                 id="np-tab-license" aria-controls="np-panel-license"
                 data-i18n="np.info_tab_license"></button>
+        <button type="button" class="info-tab" role="tab" data-tab="disclaimer"
+                id="np-tab-disclaimer" aria-controls="np-panel-disclaimer"
+                data-i18n="np.info_tab_disclaimer"></button>
         <button type="button" class="info-tab" role="tab" data-tab="settings"
                 id="np-tab-settings" aria-controls="np-panel-settings"
                 data-i18n="np.info_tab_settings"></button>
@@ -283,6 +286,17 @@ SOFTWARE.</pre>
             <button type="button" class="btn" id="np-license-copy"
                     data-i18n="np.info_copy_license"></button>
           </div>
+        </section>
+
+        <!-- 免责声明：直接读取仓库根目录的 DISCLAIMER.md，按当前语言渲染该章节 -->
+        <section class="info-panel" data-panel="disclaimer" role="tabpanel"
+                 id="np-panel-disclaimer" aria-labelledby="np-tab-disclaimer" hidden>
+          <div class="disclaimer-head">
+            <p class="info-note" data-i18n="np.disclaimer_source"></p>
+            <a class="info-inline-link" href="./DISCLAIMER.md" target="_blank" rel="noopener"
+               data-i18n="np.disclaimer_open"></a>
+          </div>
+          <div class="md" id="np-disclaimer-body"></div>
         </section>
 
         <section class="info-panel" data-panel="settings" role="tabpanel"

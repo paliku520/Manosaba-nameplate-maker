@@ -676,6 +676,8 @@
     els.aboutLogo = document.getElementById('np-about-logo');
     els.licenseText = document.getElementById('np-license-text');
     els.licenseCopy = document.getElementById('np-license-copy');
+    els.disclaimerBody = document.getElementById('np-disclaimer-body');
+    els.disclaimerSource = document.querySelector('#np-panel-disclaimer .info-note');
     els.prefsReset = document.getElementById('np-prefs-reset');
     els.colorBtn = document.getElementById('np-color-btn');
     els.colorSwatch = document.getElementById('np-color-swatch');
@@ -1028,6 +1030,7 @@
     syncCacheInfo();
     syncColorButton();
     syncSettingsUI();
+    paintDisclaimer();
     syncStatus();
     if (state.busy) els.size.textContent = t('np.rendering');
     else syncSizeText();
@@ -1223,6 +1226,7 @@
       btn.tabIndex = active ? 0 : -1;
     });
     panels.forEach((panel) => { panel.hidden = panel.dataset.panel !== valid; });
+    if (valid === 'disclaimer') loadDisclaimer();
   }
 
   function openInfoModal(tab) {
@@ -1303,6 +1307,151 @@
       const tab = e.target.closest('.info-tab');
       if (tab) setInfoTab(tab.dataset.tab);
     });
+  }
+
+  // ═════════════ 免责声明（渲染 DISCLAIMER.md） ═════════════
+
+  const DISCLAIMER_SECTION = {
+    zh_CN: '简体中文',
+    ja_JP: '日本語',
+    en_US: 'English',
+  };
+
+  let disclaimerPromise = null;
+  let disclaimerText = '';
+  let disclaimerFailed = false;
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
+
+  /** 行内语法：`code`、**加粗**、*斜体*、[文字](链接) */
+  function inlineMarkdown(text) {
+    const codes = [];
+    let out = escapeHtml(text).replace(/`([^`]+)`/g, (match, code) => {
+      codes.push(code);
+      return '\u0000' + (codes.length - 1) + '\u0000';
+    });
+    out = out
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return out.replace(/\u0000(\d+)\u0000/g, (match, index) => '<code>' + codes[Number(index)] + '</code>');
+  }
+
+  /** 只覆盖 DISCLAIMER.md 用到的语法：标题 / 段落 / 列表 / 引用 / 分隔线 / 行内标记 */
+  function renderMarkdown(source) {
+    const lines = String(source).replace(/\r\n?/g, '\n').split('\n');
+    const html = [];
+    let para = [];
+    let list = null;
+    let quote = [];
+
+    const flushPara = () => {
+      if (para.length) { html.push('<p>' + inlineMarkdown(para.join(' ')) + '</p>'); para = []; }
+    };
+    const flushList = () => {
+      if (list) {
+        html.push('<ul>' + list.map((item) => '<li>' + inlineMarkdown(item) + '</li>').join('') + '</ul>');
+        list = null;
+      }
+    };
+    const flushQuote = () => {
+      if (quote.length) {
+        html.push('<blockquote><p>' + inlineMarkdown(quote.join(' ')) + '</p></blockquote>');
+        quote = [];
+      }
+    };
+    const flushAll = () => { flushPara(); flushList(); flushQuote(); };
+
+    lines.forEach((raw) => {
+      const line = raw.trim();
+      if (!line) { flushAll(); return; }
+      if (/^-{3,}$/.test(line) || /^\*{3,}$/.test(line)) { flushAll(); html.push('<hr>'); return; }
+
+      const heading = line.match(/^(#{1,4})\s+(.*)$/);
+      if (heading) {
+        flushAll();
+        const level = heading[1].length;
+        html.push('<h' + level + '>' + inlineMarkdown(heading[2]) + '</h' + level + '>');
+        return;
+      }
+
+      const bullet = line.match(/^[-*]\s+(.*)$/);
+      if (bullet) { flushPara(); flushQuote(); (list = list || []).push(bullet[1]); return; }
+
+      const quoted = line.match(/^>\s?(.*)$/);
+      if (quoted) { flushPara(); flushList(); quote.push(quoted[1]); return; }
+
+      flushList();
+      flushQuote();
+      para.push(line);
+    });
+
+    flushAll();
+    return html.join('\n');
+  }
+
+  /** 按 "## 语言" 切分，取出当前界面语言的章节正文（标题本身不重复渲染） */
+  function disclaimerSection(source, lang) {
+    const label = DISCLAIMER_SECTION[lang];
+    const sections = {};
+    let current = null;
+
+    String(source).replace(/\r\n?/g, '\n').split('\n').forEach((line) => {
+      const head = line.match(/^##\s+(.+?)\s*$/);
+      if (head) { current = head[1]; sections[current] = []; return; }
+      if (current) sections[current].push(line);
+    });
+
+    if (label && sections[label]) return sections[label].join('\n');
+    if (sections['简体中文']) return sections['简体中文'].join('\n');
+    return String(source);
+  }
+
+  function paintDisclaimer() {
+    if (!els.disclaimerBody) return;
+    if (els.disclaimerSource) els.disclaimerSource.hidden = disclaimerFailed;
+    if (disclaimerText) {
+      els.disclaimerBody.innerHTML = renderMarkdown(disclaimerSection(disclaimerText, i18n.lang));
+      return;
+    }
+    if (disclaimerFailed) {
+      // file:// 下读不到文件时，用界面里已有的三句要点顶上，再说明如何看全文
+      els.disclaimerBody.innerHTML = [
+        t('np.footer_note'),
+        t('np.info_license_note'),
+        t('np.disclaimer'),
+      ].map((text) => '<p>' + escapeHtml(text) + '</p>').join('')
+        + '<p class="md-loading">' + escapeHtml(t('np.disclaimer_fallback')) + '</p>';
+    }
+  }
+
+  /** 懒加载：只在第一次打开「免责声明」标签时读取文件 */
+  function loadDisclaimer() {
+    if (disclaimerPromise) {
+      paintDisclaimer();
+      return disclaimerPromise;
+    }
+    disclaimerPromise = fetch('DISCLAIMER.md', { cache: 'no-cache' })
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then((text) => {
+        disclaimerText = text;
+        disclaimerFailed = false;
+      })
+      .catch(() => {
+        // file:// 直开时浏览器不允许读取本地 md，退回一句说明 + 打开文件的链接
+        disclaimerText = '';
+        disclaimerFailed = true;
+      })
+      .then(() => { paintDisclaimer(); });
+    return disclaimerPromise;
   }
 
   // ═════════════ 生成 / 保存 ═════════════
