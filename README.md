@@ -69,6 +69,26 @@
 - 适配逻辑集中在 [`js/toy-bridge.js`](./js/toy-bridge.js)：等待 `window.toy` → 探测能力 → 读 `safeArea` 写入 `--np-safe-*` 变量，页面通过 `js/app.js` 的 `toyEnv` 切换按钮文案与出口。
 - 安全区不是用 `100vh` 或 `env(safe-area-inset-*)` 估的：`safeArea` 是 SDK 给的 CSS px，直接加到 `body` 的 padding 上；模态遮罩与 Toast 是固定定位，单独叠加同样的变量。
 - 所有 Toy 调用都有 `try/catch` 兜底，SDK 缺失、旧客户端不支持或能力白名单未开通时，退回网页版逻辑。
+- 提交 Toy 用的封面与图标在 [`assets/toy/`](./assets/toy)：图标 `toy-icon-500`（500 × 500），封面 `toy-cover-1200x900`（1200 × 900），各提供 PNG 与 JPG 两份；画面上只用了游戏标题图、`favicon` 头像与自绘排版。封面右下角的名片来自 `assets/zephrylea.png`（示例输出）。
+
+#### 重新生成封面 / 图标
+
+`tools/` 里是排版源文件与截图脚本，改完文案或位置后一键重出图：
+
+```bash
+npm run toy:assets      # 封面 + 图标
+npm run toy:cover       # 只出封面
+npm run toy:icon        # 只出图标
+# 等价于：node tools/capture.mjs [cover|icon|all] [--out=输出目录]
+```
+
+- 脚本不依赖任何 npm 包（`npm install` 都不用跑），只需要 Node 22+；本机没装 Chrome / Edge 时用 `BROWSER_PATH` 指定可执行文件路径。
+- 它在临时端口起一个静态服务，用浏览器无头模式通过 DevTools 协议把 `deviceScaleFactor` 固定为 1、视口设成 1200×900 / 500×500 后截图，所以输出像素尺寸精确，不需要再裁剪。`Page.captureScreenshot` 一次出 PNG、一次出 JPEG（质量 95），省掉图像库依赖。
+- 截图前会等 `document.fonts.ready`、所有 `<img>` 加载完成、页面打出 `data-art-ready` 标记，避免截到没字体或空图的半成品。
+- 仓库根目录的 `package.json` 只承载 `tools/` 下的脚本，不影响 Cloudflare Pages / GitHub Pages 的静态托管。
+
+排版源文件是 [`tools/toy-cover.html`](./tools/toy-cover.html) 与 [`tools/toy-icon.html`](./tools/toy-icon.html)：起个静态服务器（`python -m http.server 8000`）直接打开也能看效果，按上面同样的尺寸手动截图即可。
+
 
 ## 运行
 

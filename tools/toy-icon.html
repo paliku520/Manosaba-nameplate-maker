@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Toy 图标 500×500 · 源文件</title>
+<!--
+  用途：B站 Toy 提交用图标（500×500）的排版源文件。
+  渲染：根目录跑 `python -m http.server 8000`，打开 /tools/toy-icon.html，
+        用无头浏览器按 500×500 截图（devicePixelRatio=1）即可。
+-->
+<style>
+  @font-face {
+    font-family: 'NPSerif';
+    src: url('../assets/fonts/SourceHanSerifSC.otf') format('opentype');
+    font-display: block;
+  }
+  html, body { margin: 0; padding: 0; background: #05080b; }
+  .art {
+    position: relative;
+    width: 500px;
+    height: 500px;
+    overflow: hidden;
+    background: #0b0f14;
+  }
+  .ambient {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 760px;
+    height: 760px;
+    margin: -380px 0 0 -380px;
+    object-fit: cover;
+    filter: blur(46px) saturate(1.15) brightness(0.62);
+    opacity: 0.85;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(110% 110% at 50% 38%, rgba(11, 15, 20, 0.02) 0%, rgba(11, 15, 20, 0.52) 60%, rgba(11, 15, 20, 0.92) 100%),
+      linear-gradient(180deg, rgba(11, 15, 20, 0.10) 0%, rgba(11, 15, 20, 0) 40%, rgba(11, 15, 20, 0.55) 82%, #0b0f14 100%);
+  }
+  .portrait {
+    position: absolute;
+    left: 50%;
+    top: 208px;
+    width: 338px;
+    height: 338px;
+    margin: -169px 0 0 -169px;
+    border-radius: 34px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 26px 60px rgba(0, 0, 0, 0.6),
+      0 0 74px rgba(255, 143, 180, 0.26);
+  }
+  .portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .wordmark {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 393px;
+    text-align: center;
+    font-family: 'NPSerif', serif;
+    font-size: 50px;
+    line-height: 1.2;
+    letter-spacing: 0.16em;
+    text-indent: 0.16em;
+    color: #f4f7fa;
+  }
+  .wordmark .pink { color: #FF8FB4; }
+</style>
+</head>
+<body>
+  <div class="art">
+    <img class="ambient" src="../assets/favicon-768.jpg" alt="">
+    <div class="scrim"></div>
+    <div class="portrait"><img src="../assets/favicon-768.jpg" alt=""></div>
+    <div class="wordmark"><span class="pink">名</span>片合成</div>
+  </div>
+  <script>
+    document.fonts.ready.then(function () {
+      document.documentElement.setAttribute('data-art-ready', '1');
+    });
+  </script>
+</body>
+</html>

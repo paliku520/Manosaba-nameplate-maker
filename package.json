@@ -1,0 +1,16 @@
+{
+  "name": "manosaba-nameplate-maker",
+  "version": "1.1.1",
+  "private": true,
+  "description": "魔法少女的魔女审判 · 名片合成（纯静态页面，package.json 只服务于 tools/ 下的脚本）",
+  "scripts": {
+    "pack": "node tools/pack.mjs",
+    "toy:pack": "node tools/pack.mjs --deterministic",
+    "toy:assets": "node tools/capture.mjs",
+    "toy:cover": "node tools/capture.mjs cover",
+    "toy:icon": "node tools/capture.mjs icon"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
