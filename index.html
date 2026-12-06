@@ -20,25 +20,29 @@
 <body>
   <div class="page">
     <div class="topbar">
-      <button type="button" class="theme-btn" id="np-theme-btn">
-        <span class="icon-sun" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-               stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41
-                     M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
-          </svg>
-        </span>
-        <span class="icon-moon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-               stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
-          </svg>
-        </span>
-      </button>
       <div class="lang-field">
         <span data-i18n="np.lang_label">语言</span>
         <div class="dd-slot" id="np-lang-dd"></div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="info-btn" id="np-info-btn"
+                data-info-tab="help" data-i18n-aria="np.info_btn" aria-label="帮助与关于">?</button>
+        <button type="button" class="theme-btn" id="np-theme-btn">
+          <span class="icon-sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41
+                       M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+          </span>
+          <span class="icon-moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+            </svg>
+          </span>
+        </button>
       </div>
     </div>
 
@@ -72,14 +76,7 @@
             <span class="np-label" data-i18n="np.font">字体</span>
             <div class="dd-slot dd-slot-font" id="np-font-dd"></div>
           </div>
-          <div class="np-font-meta">
-            <p class="np-tip" id="np-font-tip"></p>
-            <div class="np-cache-chip" id="np-cache-chip">
-              <span class="np-cache-info" id="np-cache-info"></span>
-              <button type="button" class="np-cache-clear" id="np-cache-clear"
-                      data-i18n="np.cache_clear" hidden></button>
-            </div>
-          </div>
+          <p class="np-tip" id="np-font-tip"></p>
 
           <div class="np-row np-row-inline">
             <span class="np-label" data-i18n="np.head_color">首字颜色</span>
@@ -129,11 +126,16 @@
         <div class="foot-meta">
           <span data-i18n="np.copyright"></span>
           <span class="foot-layout" data-i18n="np.layout_note"></span>
-          <a class="foot-link" href="https://github.com/paliku520/Manosaba-nameplate-maker"
-             target="_blank" rel="noopener"
-             data-i18n="np.repository" data-i18n-title="np.repository_title"></a>
-          <a class="foot-link" href="./LICENSE" target="_blank" rel="noopener"
-             data-i18n="np.license" data-i18n-title="np.license_title"></a>
+          <div class="foot-actions">
+            <button type="button" class="foot-link foot-btn" data-info-tab="settings"
+                    data-i18n="np.info_tab_settings"></button>
+            <button type="button" class="foot-link foot-btn" data-info-tab="help"
+                    data-i18n="np.info_tab_help"></button>
+            <button type="button" class="foot-link foot-btn" data-info-tab="about"
+                    data-i18n="np.info_tab_about"></button>
+            <button type="button" class="foot-link foot-btn" data-info-tab="license"
+                    data-i18n="np.info_tab_license"></button>
+          </div>
         </div>
       </div>
     </footer>
@@ -173,6 +175,97 @@
       <div class="modal-actions">
         <button type="button" class="btn" id="np-color-cancel" data-i18n="np.cancel">取消</button>
         <button type="button" class="btn primary" id="np-color-ok" data-i18n="np.confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 统一信息模态：开源协议 / 设置 / 帮助 / 关于 -->
+  <div class="modal-backdrop" id="np-info-modal" hidden>
+    <div class="modal info-modal" role="dialog" aria-modal="true"
+         aria-labelledby="np-info-title">
+      <div class="info-head">
+        <h2 class="modal-title" id="np-info-title" data-i18n="np.info_title"></h2>
+        <button type="button" class="info-close" id="np-info-close"
+                data-i18n-aria="np.info_close" aria-label="关闭">×</button>
+      </div>
+      <div class="info-tabs" id="np-info-tabs" role="tablist">
+        <button type="button" class="info-tab" role="tab" data-tab="license"
+                data-i18n="np.info_tab_license"></button>
+        <button type="button" class="info-tab" role="tab" data-tab="settings"
+                data-i18n="np.info_tab_settings"></button>
+        <button type="button" class="info-tab" role="tab" data-tab="help"
+                data-i18n="np.info_tab_help"></button>
+        <button type="button" class="info-tab" role="tab" data-tab="about"
+                data-i18n="np.info_tab_about"></button>
+      </div>
+      <div class="info-body">
+        <section class="info-panel" data-panel="license" role="tabpanel">
+          <p class="info-lead" data-i18n="np.info_license_intro"></p>
+          <pre class="info-license">MIT License
+
+Copyright (c) 2026 paliku520
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+          <p class="info-note" data-i18n="np.info_license_note"></p>
+          <a class="info-link" href="./LICENSE" target="_blank" rel="noopener"
+             data-i18n="np.info_view_license"></a>
+        </section>
+
+        <section class="info-panel" data-panel="settings" role="tabpanel" hidden>
+          <p class="info-lead" data-i18n="np.info_settings_intro"></p>
+          <div class="info-setting">
+            <div class="info-setting-row">
+              <strong data-i18n="np.info_cache_title"></strong>
+              <span class="info-cache-info" id="np-cache-info"></span>
+            </div>
+            <p class="info-note" data-i18n="np.info_cache_hint"></p>
+            <button type="button" class="btn small" id="np-cache-clear"
+                    data-i18n="np.cache_clear" hidden></button>
+          </div>
+        </section>
+
+        <section class="info-panel" data-panel="help" role="tabpanel" hidden>
+          <ol class="info-steps">
+            <li data-i18n="np.info_help_1"></li>
+            <li data-i18n="np.info_help_2"></li>
+            <li data-i18n="np.info_help_3"></li>
+            <li data-i18n="np.info_help_4"></li>
+          </ol>
+          <p class="info-note" data-i18n="np.info_help_shortcut"></p>
+          <p class="info-note" data-i18n="np.info_help_dirty"></p>
+          <p class="info-note" data-i18n="np.info_help_cache"></p>
+        </section>
+
+        <section class="info-panel" data-panel="about" role="tabpanel" hidden>
+          <p class="info-author" data-i18n="np.info_about_author"></p>
+          <div class="info-links">
+            <a class="info-link" href="https://github.com/paliku520/Manosaba-nameplate-maker"
+               target="_blank" rel="noopener" data-i18n="np.info_about_repo"></a>
+            <a class="info-link" href="https://github.com/paliku520/Manosaba-character-extracter"
+               target="_blank" rel="noopener" data-i18n="np.info_about_origin"></a>
+            <a class="info-link" href="https://space.bilibili.com/511874938"
+               target="_blank" rel="noopener" data-i18n="np.info_about_bili"></a>
+            <a class="info-link" href="https://manosaba-nameplate.pages.dev/"
+               target="_blank" rel="noopener" data-i18n="np.info_about_site"></a>
+          </div>
+          <p class="info-note" data-i18n="np.info_about_note"></p>
+        </section>
       </div>
     </div>
   </div>

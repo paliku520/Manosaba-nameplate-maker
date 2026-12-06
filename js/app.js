@@ -144,6 +144,13 @@
   };
   let modalHideTimer = 0;
 
+  const infoModal = {
+    open: false,
+    previousFocus: null,
+    tab: 'license',
+  };
+  let infoHideTimer = 0;
+
   const loadedFaces = new Set();
   const els = {};
   let langDrop = null;
@@ -661,9 +668,11 @@
     els.given = document.getElementById('np-given');
     els.fontSlot = document.getElementById('np-font-dd');
     els.fontTip = document.getElementById('np-font-tip');
-    els.cacheChip = document.getElementById('np-cache-chip');
     els.cacheInfo = document.getElementById('np-cache-info');
     els.cacheClear = document.getElementById('np-cache-clear');
+    els.infoModal = document.getElementById('np-info-modal');
+    els.infoTabs = document.getElementById('np-info-tabs');
+    els.infoClose = document.getElementById('np-info-close');
     els.colorBtn = document.getElementById('np-color-btn');
     els.colorSwatch = document.getElementById('np-color-swatch');
     els.colorName = document.getElementById('np-color-name');
@@ -770,7 +779,6 @@
     }
 
     els.cacheInfo.textContent = text;
-    if (els.cacheChip) els.cacheChip.classList.toggle('is-off', !showClear);
     if (els.cacheClear) els.cacheClear.hidden = !showClear;
   }
 
@@ -1049,7 +1057,7 @@
     modalHideTimer = setTimeout(() => {
       if (modal.open) return;
       els.modal.hidden = true;
-      document.body.classList.remove('modal-open');
+      if (!infoModal.open) document.body.classList.remove('modal-open');
     }, reduced ? 0 : 240);
   }
 
@@ -1122,6 +1130,102 @@
     [els.colorR, els.colorG, els.colorB].forEach((input) => {
       input.addEventListener('input', onRgbInput);
       input.addEventListener('blur', syncRgbInputs);
+    });
+  }
+
+  // ═════════════ 统一信息模态（标签页） ═════════════
+
+  function setInfoTab(tab) {
+    const tabs = Array.from(els.infoTabs.querySelectorAll('.info-tab'));
+    const panels = Array.from(els.infoModal.querySelectorAll('.info-panel'));
+    if (!tabs.length) return;
+    const valid = tabs.some((btn) => btn.dataset.tab === tab) ? tab : tabs[0].dataset.tab;
+    infoModal.tab = valid;
+    tabs.forEach((btn) => {
+      const active = btn.dataset.tab === valid;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.tabIndex = active ? 0 : -1;
+    });
+    panels.forEach((panel) => { panel.hidden = panel.dataset.panel !== valid; });
+  }
+
+  function openInfoModal(tab) {
+    if (infoModal.open || modal.open) return;
+    infoModal.open = true;
+    infoModal.previousFocus = document.activeElement;
+    clearTimeout(infoHideTimer);
+    setInfoTab(tab || 'license');
+    els.infoModal.hidden = false;
+    void els.infoModal.offsetWidth;
+    els.infoModal.classList.add('open');
+    document.body.classList.add('modal-open');
+    document.addEventListener('keydown', onInfoKeydown);
+    const active = els.infoTabs.querySelector('.info-tab[aria-selected="true"]');
+    if (active) active.focus();
+  }
+
+  function closeInfoModal() {
+    if (!infoModal.open) return;
+    infoModal.open = false;
+    els.infoModal.classList.remove('open');
+    document.removeEventListener('keydown', onInfoKeydown);
+    if (infoModal.previousFocus && typeof infoModal.previousFocus.focus === 'function') {
+      infoModal.previousFocus.focus();
+    }
+    clearTimeout(infoHideTimer);
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    infoHideTimer = setTimeout(() => {
+      if (infoModal.open) return;
+      els.infoModal.hidden = true;
+      if (!modal.open) document.body.classList.remove('modal-open');
+    }, reduced ? 0 : 240);
+  }
+
+  function onInfoKeydown(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeInfoModal();
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const tabs = Array.from(els.infoTabs.querySelectorAll('.info-tab'));
+      const idx = tabs.findIndex((btn) => btn === document.activeElement);
+      if (idx < 0) return;
+      e.preventDefault();
+      const next = tabs[(idx + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      setInfoTab(next.dataset.tab);
+      next.focus();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const nodes = els.infoModal.querySelectorAll(
+      'button:not([tabindex="-1"]), a[href], [tabindex]:not([tabindex="-1"])'
+    );
+    const focusable = Array.from(nodes).filter((el) => !el.disabled && el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function bindInfoModal() {
+    document.querySelectorAll('[data-info-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => openInfoModal(btn.dataset.infoTab));
+    });
+    els.infoClose.addEventListener('click', closeInfoModal);
+    els.infoModal.addEventListener('click', (e) => {
+      if (e.target === els.infoModal) closeInfoModal();
+    });
+    els.infoTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('.info-tab');
+      if (tab) setInfoTab(tab.dataset.tab);
     });
   }
 
@@ -1379,6 +1483,7 @@
     updateActions();
     bindEvents();
     bindColorModal();
+    bindInfoModal();
 
     bootstrap().catch((e) => {
       console.error('[nameplate] bootstrap failed', e);
