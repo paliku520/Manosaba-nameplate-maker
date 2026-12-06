@@ -16,6 +16,10 @@
 
   const i18n = window.MCE_I18N;
 
+  // B站 Toy 适配层：普通浏览器下 env 恒为 web，行为与未接入前一致
+  const toyBridge = window.NP_TOY_BRIDGE || null;
+  const toyEnv = { ready: false, app: false, album: false, share: false };
+
   // 缓存脚本缺失 / 执行失败时，退回最原始的 FontFace url() 加载，
   // 保证页面即使完全没有缓存能力也能正常使用。
   const fontCache = window.NP_FONT_CACHE || {
@@ -688,6 +692,8 @@
     els.generate = document.getElementById('np-btn-generate');
     els.copy = document.getElementById('np-btn-copy');
     els.save = document.getElementById('np-btn-save');
+    els.share = document.getElementById('np-btn-share');
+    els.helpToy = document.getElementById('np-help-toy');
     els.size = document.getElementById('np-size');
     els.dirtyHint = document.getElementById('np-dirty-hint');
     els.modal = document.getElementById('np-color-modal');
@@ -880,7 +886,34 @@
     els.generate.textContent = state.busy ? t('np.rendering') : t('np.generate');
     els.copy.disabled = !canUse;
     els.save.disabled = !canUse;
+    if (els.share) els.share.disabled = !canUse;
     if (fontDrop) fontDrop.setDisabled(state.busy || !fontsReady);
+  }
+
+  /**
+   * 按运行环境调整出口按钮：
+   *   B站 App 内 → 「保存到相册」+「分享图片」；保留复制按钮但通常不可用，失败有兜底提示。
+   *   普通浏览器 → 与原来一致，只有下载 / 复制，分享按钮保持隐藏。
+   */
+  function syncToyUI() {
+    if (els.save) {
+      els.save.textContent = toyEnv.album ? t('np.save_album') : t('np.save');
+    }
+    if (els.share) els.share.hidden = !toyEnv.share;
+    if (els.helpToy) els.helpToy.hidden = !toyEnv.app;
+    updateActions();
+  }
+
+  /** 订阅 Toy 环境：注册时会立即拿到当前快照，SDK 晚到时再刷新一次 */
+  function bindToyEnv() {
+    if (!toyBridge || typeof toyBridge.onChange !== 'function') return;
+    toyBridge.onChange((env) => {
+      toyEnv.ready = !!env.ready;
+      toyEnv.app = !!env.app;
+      toyEnv.album = !!env.album;
+      toyEnv.share = !!env.share;
+      syncToyUI();
+    });
   }
 
   function fontOptionLabel(id) {
@@ -1021,6 +1054,7 @@
     }
     if (fontDrop) fontDrop.setAriaLabel(t('np.font'));
     applyTranslations();
+    syncToyUI();
     syncGameTitle();
     updateThemeButton();
     buildPalette();
@@ -1504,9 +1538,30 @@
     });
   }
 
+  /** Toy SDK 的错误文案统一带 [ToySDK] 前缀，提示里去掉以保持简洁 */
+  function toyErrorText(e) {
+    if (!e) return 'unknown error';
+    return String(e.message || e.msg || e.type || e).replace(/^\[ToySDK\]\s*/, '');
+  }
+
+  /** B站 App 内：写入系统相册（base64 由 SDK 交给客户端保存） */
+  async function saveToAlbum() {
+    try {
+      await toyBridge.saveToAlbum(state.lastRender.canvas, t('np.album_hint'));
+      toast(t('np.saved_album'), 'success');
+    } catch (e) {
+      console.warn('[nameplate] saveImageToAlbum failed', e);
+      toast(t('np.album_failed', { msg: toyErrorText(e) }), 'error');
+    }
+  }
+
   async function savePng() {
     if (!state.lastRender) {
       toast(t('np.nothing_to_save'), 'warning');
+      return;
+    }
+    if (toyEnv.album && toyBridge) {
+      await saveToAlbum();
       return;
     }
     try {
@@ -1524,6 +1579,24 @@
       toast(t('np.saved') + ' · ' + name, 'success');
     } catch (e) {
       toast(t('np.save_failed', { msg: (e && e.message) || String(e) }), 'error');
+    }
+  }
+
+  /** B站 App 内：分享图片本身（拉起原生分享面板） */
+  async function sharePng() {
+    if (!state.lastRender) {
+      toast(t('np.nothing_to_save'), 'warning');
+      return;
+    }
+    if (!toyBridge || !toyEnv.share) return;
+    if (els.share) els.share.disabled = true;
+    try {
+      await toyBridge.sharePicture(state.lastRender.canvas);
+    } catch (e) {
+      console.warn('[nameplate] sharePicture failed', e);
+      toast(t('np.share_failed', { msg: toyErrorText(e) }), 'error');
+    } finally {
+      updateActions();
     }
   }
 
@@ -1548,17 +1621,19 @@
     }
 
     const canvas = state.lastRender.canvas;
+    // App 内导向「保存到相册」，网页版导向「保存 PNG」
+    const unsupported = toyEnv.album ? t('np.copy_unsupported_album') : t('np.copy_unsupported');
     const fallback = (message, kind) => {
       if (legacyCopyPreviewImage()) {
         toast(t('np.copied'), 'success');
       } else {
-        toast(message || t('np.copy_unsupported'), kind || 'warning');
+        toast(message || unsupported, kind || 'warning');
       }
     };
 
     if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function'
         || typeof ClipboardItem === 'undefined') {
-      fallback(t('np.copy_unsupported'), 'warning');
+      fallback(unsupported, 'warning');
       return;
     }
 
@@ -1678,6 +1753,7 @@
     els.generate.addEventListener('click', generate);
     els.copy.addEventListener('click', copyPng);
     els.save.addEventListener('click', savePng);
+    if (els.share) els.share.addEventListener('click', sharePng);
 
     document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
       btn.addEventListener('click', () => setTheme(btn.dataset.themeChoice));
@@ -1707,6 +1783,7 @@
 
     restorePrefs();
     applyTranslations();
+    bindToyEnv();
     syncGameTitle();
     updateThemeButton();
     buildPalette();
@@ -1738,6 +1815,8 @@
     /** 当前字体选择：selected 可能是 'auto'，effective 是实际使用的字体 id */
     getFont: () => ({ selected: state.font, effective: effectiveFont() }),
     getFontCacheInfo: () => fontCache.getSummary(),
+    /** 运行环境：B站 App 内 app/album/share 为 true，普通浏览器均为 false */
+    getEnv: () => ({ app: toyEnv.app, album: toyEnv.album, share: toyEnv.share }),
     clearFontCache: async () => {
       const result = await fontCache.clear();
       syncCacheInfo();

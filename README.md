@@ -54,6 +54,22 @@
 - 页脚保留免责声明与版权信息，协议正文与作者链接在模态窗口内查看
 - 响应式布局，手机 / 平板可用
 
+### B站 Toy 适配
+
+接入 [Toy JS SDK](https://www.bilibili.com/toy/publish/sdk)，在 B站 App 内运行时自动增强，网页版行为完全不变：
+
+| 能力 | B站 App 内 | 网页版（Cloudflare / GitHub Pages） |
+| --- | --- | --- |
+| 保存 | 「保存到相册」写入系统相册（`saveImageToAlbum`） | 「保存 PNG」下载文件 |
+| 分享 | 「分享图片」拉起原生分享面板（`sharePicture`） | 按钮隐藏 |
+| 安全区 | 按 `getContainerState` 的 `safeArea` 给正文留白，`onContainerChange` 跟随旋转 / 尺寸变化 | 变量恒为 `0px`，排版与接入前一致 |
+| 复制 | 保留按钮，失败时提示改用相册 / 分享 | 写入剪贴板 |
+
+- SDK 在 `index.html` 里以 `async` 方式引入，加载失败（外网拦截、`file://` 直开）时静默降级，不会阻塞首屏。
+- 适配逻辑集中在 [`js/toy-bridge.js`](./js/toy-bridge.js)：等待 `window.toy` → 探测能力 → 读 `safeArea` 写入 `--np-safe-*` 变量，页面通过 `js/app.js` 的 `toyEnv` 切换按钮文案与出口。
+- 安全区不是用 `100vh` 或 `env(safe-area-inset-*)` 估的：`safeArea` 是 SDK 给的 CSS px，直接加到 `body` 的 padding 上；模态遮罩与 Toast 是固定定位，单独叠加同样的变量。
+- 所有 Toy 调用都有 `try/catch` 兜底，SDK 缺失、旧客户端不支持或能力白名单未开通时，退回网页版逻辑。
+
 ## 运行
 
 本项目是零依赖的静态页面，任选一种方式：
@@ -68,13 +84,15 @@ python -m http.server 8000
 
 仓库内没有构建产物，也可以把整个目录部署到任意静态托管（如 GitHub Pages）。
 
+> 部署到 B站 Toy 时，把仓库根目录（`index.html` 所在层）整体打包上传即可；`js/toy-bridge.js` 与 SDK 脚本已包含在页面里，Toy 环境会自动启用相册 / 分享 / 安全区适配，普通静态托管不受影响。
+
 ## 使用说明
 
 1. 填写**姓氏**与**名字**（各最多 16 个字符）。
 2. 选择字体：中文名字建议 `SourceHanSerifSC`。
 3. 点击「首字颜色」挑选角色主题色或自定义颜色（可选）。
 4. 点击「生成预览」，右侧显示合成结果与导出尺寸。
-5. 点击「保存 PNG」下载，或「复制 PNG」写入剪贴板。
+5. 点击「保存 PNG」下载，或「复制 PNG」写入剪贴板（B站 App 内为「保存到相册」+「分享图片」）。
 
 语言、主题与输入内容保存在浏览器 `localStorage`（键 `manosaba.nameplate.maker.v1`），
 不会上传到任何服务器。

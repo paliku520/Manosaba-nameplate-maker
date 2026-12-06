@@ -35,6 +35,12 @@
   --stage-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --font: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, "Cascadia Code", "Consolas", "Courier New", monospace;
+
+  /* B站 Toy 容器安全区：非 App 环境恒为 0px，由 js/toy-bridge.js 在 App 内写入 */
+  --np-safe-top: 0px;
+  --np-safe-right: 0px;
+  --np-safe-bottom: 0px;
+  --np-safe-left: 0px;
 }
 
 /* 浅色模式（沿用主项目 webui/css/theme.css 的浅色变量） */
@@ -84,6 +90,8 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* App 内 Toy 全屏展示：正文整体让开状态栏 / 胶囊 / 底部互动条 */
+  padding: var(--np-safe-top) var(--np-safe-right) var(--np-safe-bottom) var(--np-safe-left);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -691,7 +699,9 @@ html[data-theme="light"] .theme-btn .icon-moon { display: flex; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  /* 固定定位不受 body 留白影响，这里单独让开安全区 */
+  padding: calc(20px + var(--np-safe-top)) calc(20px + var(--np-safe-right))
+           calc(20px + var(--np-safe-bottom)) calc(20px + var(--np-safe-left));
   background: rgba(3, 6, 10, 0.66);
   backdrop-filter: blur(3px);
   opacity: 0;
@@ -702,7 +712,8 @@ html[data-theme="light"] .theme-btn .icon-moon { display: flex; }
 
 .modal {
   width: min(420px, 100%);
-  max-height: calc(100vh - 40px);
+  /* 100% 即遮罩层扣掉安全区后的可用高度；网页版等价于 calc(100vh - 40px) */
+  max-height: 100%;
   overflow: auto;
   padding: 20px;
   background: var(--bg-panel);
@@ -818,7 +829,7 @@ html[data-theme="light"] .theme-btn .icon-moon { display: flex; }
 /* ── 统一信息模态（许可 / 设置 / 帮助 / 关于）─────────── */
 .info-modal {
   width: min(880px, 100%);
-  max-height: min(88vh, 820px);
+  max-height: min(88vh, 820px, 100%);
   min-height: min(480px, 78vh);
   display: flex;
   flex-direction: column;
@@ -1387,7 +1398,7 @@ html[data-theme="light"] .about-logo {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 26px;
+  bottom: calc(26px + var(--np-safe-bottom));
   z-index: 80;
   max-width: min(520px, calc(100vw - 40px));
   padding: 10px 16px;
@@ -1425,7 +1436,7 @@ html[data-theme="light"] .about-logo {
   .foot-actions { justify-content: flex-start; }
   .info-modal {
     min-height: 0;
-    max-height: calc(100vh - 28px);
+    max-height: min(calc(100vh - 28px), 100%);
   }
   .info-head { padding: 20px 20px 16px; }
   .info-tabs { margin: 0 20px; }
@@ -1446,11 +1457,18 @@ html[data-theme="light"] .about-logo {
   .lang-field { gap: 5px; font-size: 11px; }
   .topbar-actions { gap: 6px; }
   .info-btn, .theme-btn { width: 30px; height: 30px; }
-  .modal-backdrop { padding: 10px; }
-  #np-info-modal { align-items: flex-end; padding: 10px 10px 0; }
+  .modal-backdrop {
+    padding: calc(10px + var(--np-safe-top)) calc(10px + var(--np-safe-right))
+             calc(10px + var(--np-safe-bottom)) calc(10px + var(--np-safe-left));
+  }
+  #np-info-modal {
+    align-items: flex-end;
+    padding: calc(10px + var(--np-safe-top)) calc(10px + var(--np-safe-right))
+             var(--np-safe-bottom) calc(10px + var(--np-safe-left));
+  }
   .info-modal {
     width: 100%;
-    max-height: 92vh;
+    max-height: min(92vh, 100%);
     border-radius: var(--radius) var(--radius) 0 0;
   }
   .info-head { padding: 16px 14px 12px; }
@@ -1477,3 +1495,14 @@ html[data-theme="light"] .about-logo {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* ── B站 Toy 容器（App 内）微调 ─────────────────────────
+ * 安全区已由 body padding 让开，顶部再叠 44px 会明显发空，压到 18px；
+ * 页脚上方的底部互动条空间已经由 --np-safe-bottom 处理，这里只收一点内边距。
+ * 网页版不会命中 [data-np-env="app"]，排版与接入前完全一致。
+ */
+html[data-np-env="app"] .page { padding-top: 18px; }
+
+html[data-np-env="app"] .site-footer { padding-bottom: 16px; }
+

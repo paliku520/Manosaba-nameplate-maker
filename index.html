@@ -15,6 +15,9 @@
       } catch (e) { /* ignore */ }
     })();
   </script>
+  <!-- B站 Toy SDK：非 Toy 环境（Cloudflare Pages / GitHub Pages / file://）加载失败时静默忽略，
+       页面功能与布局不受影响；适配逻辑见 js/toy-bridge.js -->
+  <script async id="np-toy-sdk" src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -135,6 +138,8 @@
                     data-i18n="np.copy" disabled></button>
             <button type="button" class="btn" id="np-btn-save"
                     data-i18n="np.save" disabled></button>
+            <button type="button" class="btn" id="np-btn-share"
+                    data-i18n="np.share" hidden></button>
             <span class="np-size" id="np-size"></span>
           </div>
           <p class="np-hint" id="np-dirty-hint" data-i18n="np.generate_hint" hidden></p>
@@ -358,6 +363,7 @@ SOFTWARE.</pre>
             <li data-i18n="np.info_help_shortcut"></li>
             <li data-i18n="np.info_help_dirty"></li>
             <li data-i18n="np.info_help_cache"></li>
+            <li id="np-help-toy" data-i18n="np.info_help_toy" hidden></li>
           </ul>
         </section>
 
@@ -415,6 +421,7 @@ SOFTWARE.</pre>
 
   <script src="js/font-cache.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/toy-bridge.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
