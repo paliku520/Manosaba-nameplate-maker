@@ -673,6 +673,10 @@
     els.infoModal = document.getElementById('np-info-modal');
     els.infoTabs = document.getElementById('np-info-tabs');
     els.infoClose = document.getElementById('np-info-close');
+    els.aboutLogo = document.getElementById('np-about-logo');
+    els.licenseText = document.getElementById('np-license-text');
+    els.licenseCopy = document.getElementById('np-license-copy');
+    els.prefsReset = document.getElementById('np-prefs-reset');
     els.colorBtn = document.getElementById('np-color-btn');
     els.colorSwatch = document.getElementById('np-color-swatch');
     els.colorName = document.getElementById('np-color-name');
@@ -780,6 +784,72 @@
 
     els.cacheInfo.textContent = text;
     if (els.cacheClear) els.cacheClear.hidden = !showClear;
+  }
+
+  /** 设置页里的主题与语言选项，选中态跟随主界面状态 */
+  function syncSettingsUI() {
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      const active = btn.dataset.themeChoice === state.theme;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+      const active = btn.dataset.langChoice === i18n.lang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  /** 复制文本：优先 Clipboard API，file:// 下退回 execCommand */
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) { /* 继续尝试兜底方案 */ }
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function copyLicenseText() {
+    const text = els.licenseText ? els.licenseText.textContent : '';
+    if (!text) return;
+    const ok = await copyText(text);
+    toast(ok ? t('np.info_license_copied') : t('np.copy_failed', { msg: 'clipboard' }),
+      ok ? 'success' : 'error');
+  }
+
+  /** 恢复默认设置：清掉本地偏好，界面退回默认主题与检测到的语言 */
+  function resetPrefs() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* 忽略 */ }
+
+    state.surname = '';
+    state.given = '';
+    state.headColor = '';
+    state.font = 'auto';
+    if (els.surname) els.surname.value = '';
+    if (els.given) els.given.value = '';
+    buildFontSelect();
+    syncColorButton();
+    markDirty();
+
+    setTheme('dark');
+    setLanguage(i18n.detect());
+    toast(t('np.settings_reset_done'), 'success');
   }
 
   function syncDirtyHint() {
@@ -891,6 +961,9 @@
     els.gameTitle.textContent = alt;
     els.gameLogo.alt = alt;
 
+    // 关于页复用同一张标题图，跟随界面语言
+    if (els.aboutLogo && src) els.aboutLogo.src = src;
+
     if (!src) {
       els.gameLogo.hidden = true;
       els.gameLogo.removeAttribute('src');
@@ -932,6 +1005,7 @@
     state.theme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = state.theme;
     updateThemeButton();
+    syncSettingsUI();
     savePrefs();
   }
 
@@ -953,6 +1027,7 @@
     if (effectiveFont() !== previousFont) markDirty();
     syncCacheInfo();
     syncColorButton();
+    syncSettingsUI();
     syncStatus();
     if (state.busy) els.size.textContent = t('np.rendering');
     else syncSizeText();
@@ -1161,8 +1236,9 @@
     els.infoModal.classList.add('open');
     document.body.classList.add('modal-open');
     document.addEventListener('keydown', onInfoKeydown);
-    const active = els.infoTabs.querySelector('.info-tab[aria-selected="true"]');
-    if (active) active.focus();
+    // 焦点落在对话框本体上，避免刚打开就把焦点环套在激活的标签上
+    const dialog = els.infoModal.querySelector('.info-modal');
+    if (dialog && typeof dialog.focus === 'function') dialog.focus();
   }
 
   function closeInfoModal() {
@@ -1454,6 +1530,15 @@
     els.copy.addEventListener('click', copyPng);
     els.save.addEventListener('click', savePng);
 
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => setTheme(btn.dataset.themeChoice));
+    });
+    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => setLanguage(btn.dataset.langChoice));
+    });
+    if (els.licenseCopy) els.licenseCopy.addEventListener('click', copyLicenseText);
+    if (els.prefsReset) els.prefsReset.addEventListener('click', resetPrefs);
+
     document.querySelector('.np-form').addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
@@ -1480,6 +1565,7 @@
     syncColorButton();
     syncFontHint();
     syncCacheInfo();
+    syncSettingsUI();
     updateActions();
     bindEvents();
     bindColorModal();

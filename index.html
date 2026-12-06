@@ -20,13 +20,21 @@
 <body>
   <div class="page">
     <div class="topbar">
-      <div class="lang-field">
-        <span data-i18n="np.lang_label">语言</span>
-        <div class="dd-slot" id="np-lang-dd"></div>
-      </div>
       <div class="topbar-actions">
+        <div class="lang-field">
+          <span class="lang-label" data-i18n="np.lang_label">语言</span>
+          <div class="dd-slot" id="np-lang-dd"></div>
+        </div>
+        <span class="topbar-divider" aria-hidden="true"></span>
         <button type="button" class="info-btn" id="np-info-btn"
-                data-info-tab="help" data-i18n-aria="np.info_btn" aria-label="帮助与关于">?</button>
+                data-info-tab="help" data-i18n-aria="np.info_btn" aria-label="帮助与关于">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 11.2v5.3"/>
+            <path d="M12 7.9h.01"/>
+          </svg>
+        </button>
         <button type="button" class="theme-btn" id="np-theme-btn">
           <span class="icon-sun" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -181,27 +189,54 @@
 
   <!-- 统一信息模态：开源协议 / 设置 / 帮助 / 关于 -->
   <div class="modal-backdrop" id="np-info-modal" hidden>
-    <div class="modal info-modal" role="dialog" aria-modal="true"
+    <div class="modal info-modal" role="dialog" aria-modal="true" tabindex="-1"
          aria-labelledby="np-info-title">
-      <div class="info-head">
-        <h2 class="modal-title" id="np-info-title" data-i18n="np.info_title"></h2>
+      <header class="info-head">
+        <div class="info-head-text">
+          <h2 class="modal-title" id="np-info-title" data-i18n="np.info_title"></h2>
+          <p class="info-subtitle" data-i18n="np.info_subtitle"></p>
+        </div>
         <button type="button" class="info-close" id="np-info-close"
-                data-i18n-aria="np.info_close" aria-label="关闭">×</button>
-      </div>
+                data-i18n-aria="np.info_close" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </header>
       <div class="info-tabs" id="np-info-tabs" role="tablist">
         <button type="button" class="info-tab" role="tab" data-tab="license"
+                id="np-tab-license" aria-controls="np-panel-license"
                 data-i18n="np.info_tab_license"></button>
         <button type="button" class="info-tab" role="tab" data-tab="settings"
+                id="np-tab-settings" aria-controls="np-panel-settings"
                 data-i18n="np.info_tab_settings"></button>
         <button type="button" class="info-tab" role="tab" data-tab="help"
+                id="np-tab-help" aria-controls="np-panel-help"
                 data-i18n="np.info_tab_help"></button>
         <button type="button" class="info-tab" role="tab" data-tab="about"
+                id="np-tab-about" aria-controls="np-panel-about"
                 data-i18n="np.info_tab_about"></button>
       </div>
       <div class="info-body">
-        <section class="info-panel" data-panel="license" role="tabpanel">
-          <p class="info-lead" data-i18n="np.info_license_intro"></p>
-          <pre class="info-license">MIT License
+        <section class="info-panel" data-panel="license" role="tabpanel"
+                 id="np-panel-license" aria-labelledby="np-tab-license">
+          <div class="license-hero">
+            <span class="license-badge" aria-hidden="true">MIT</span>
+            <div class="license-hero-text">
+              <h3 class="info-block-title">MIT License</h3>
+              <p class="info-note" data-i18n="np.info_license_intro"></p>
+            </div>
+          </div>
+
+          <p class="info-callout" data-i18n="np.info_license_note"></p>
+
+          <div class="info-block">
+            <div class="info-block-head">
+              <h3 class="info-block-title" data-i18n="np.info_license_full_title"></h3>
+              <span class="info-block-meta" data-i18n="np.info_license_full_meta"></span>
+            </div>
+            <pre class="info-license" id="np-license-text">MIT License
 
 Copyright (c) 2026 paliku520
 
@@ -222,48 +257,122 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
-          <p class="info-note" data-i18n="np.info_license_note"></p>
-          <a class="info-link" href="./LICENSE" target="_blank" rel="noopener"
-             data-i18n="np.info_view_license"></a>
-        </section>
+          </div>
 
-        <section class="info-panel" data-panel="settings" role="tabpanel" hidden>
-          <p class="info-lead" data-i18n="np.info_settings_intro"></p>
-          <div class="info-setting">
-            <div class="info-setting-row">
-              <strong data-i18n="np.info_cache_title"></strong>
-              <span class="info-cache-info" id="np-cache-info"></span>
-            </div>
-            <p class="info-note" data-i18n="np.info_cache_hint"></p>
-            <button type="button" class="btn small" id="np-cache-clear"
-                    data-i18n="np.cache_clear" hidden></button>
+          <div class="info-actions">
+            <a class="btn" href="./LICENSE" target="_blank" rel="noopener"
+               data-i18n="np.info_view_license"></a>
+            <button type="button" class="btn" id="np-license-copy"
+                    data-i18n="np.info_copy_license"></button>
           </div>
         </section>
 
-        <section class="info-panel" data-panel="help" role="tabpanel" hidden>
+        <section class="info-panel" data-panel="settings" role="tabpanel"
+                 id="np-panel-settings" aria-labelledby="np-tab-settings" hidden>
+          <div class="setting-list">
+            <div class="setting-row">
+              <span class="setting-name" data-i18n="np.settings_appearance"></span>
+              <div class="segmented" role="group" data-i18n-aria="np.settings_appearance">
+                <button type="button" class="seg-btn" data-theme-choice="dark"
+                        data-i18n="np.settings_theme_dark"></button>
+                <button type="button" class="seg-btn" data-theme-choice="light"
+                        data-i18n="np.settings_theme_light"></button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <span class="setting-name" data-i18n="np.settings_language"></span>
+              <div class="segmented" role="group" data-i18n-aria="np.settings_language">
+                <button type="button" class="seg-btn" data-lang-choice="zh_CN">简体中文</button>
+                <button type="button" class="seg-btn" data-lang-choice="ja_JP">日本語</button>
+                <button type="button" class="seg-btn" data-lang-choice="en_US">English</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span class="setting-name" data-i18n="np.info_cache_title"></span>
+                <span class="setting-desc" data-i18n="np.info_cache_hint"></span>
+              </div>
+              <div class="setting-control">
+                <span class="pill" id="np-cache-info"></span>
+                <button type="button" class="btn small" id="np-cache-clear"
+                        data-i18n="np.cache_clear" hidden></button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <span class="setting-name" data-i18n="np.settings_data"></span>
+                <span class="setting-desc" data-i18n="np.settings_data_hint"></span>
+              </div>
+              <div class="setting-control">
+                <button type="button" class="btn small" id="np-prefs-reset"
+                        data-i18n="np.settings_reset"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="info-panel" data-panel="help" role="tabpanel"
+                 id="np-panel-help" aria-labelledby="np-tab-help" hidden>
           <ol class="info-steps">
             <li data-i18n="np.info_help_1"></li>
             <li data-i18n="np.info_help_2"></li>
             <li data-i18n="np.info_help_3"></li>
             <li data-i18n="np.info_help_4"></li>
           </ol>
-          <p class="info-note" data-i18n="np.info_help_shortcut"></p>
-          <p class="info-note" data-i18n="np.info_help_dirty"></p>
-          <p class="info-note" data-i18n="np.info_help_cache"></p>
+          <ul class="info-notes">
+            <li data-i18n="np.info_help_shortcut"></li>
+            <li data-i18n="np.info_help_dirty"></li>
+            <li data-i18n="np.info_help_cache"></li>
+          </ul>
         </section>
 
-        <section class="info-panel" data-panel="about" role="tabpanel" hidden>
-          <p class="info-author" data-i18n="np.info_about_author"></p>
-          <div class="info-links">
-            <a class="info-link" href="https://github.com/paliku520/Manosaba-nameplate-maker"
-               target="_blank" rel="noopener" data-i18n="np.info_about_repo"></a>
-            <a class="info-link" href="https://github.com/paliku520/Manosaba-character-extracter"
-               target="_blank" rel="noopener" data-i18n="np.info_about_origin"></a>
-            <a class="info-link" href="https://space.bilibili.com/511874938"
-               target="_blank" rel="noopener" data-i18n="np.info_about_bili"></a>
-            <a class="info-link" href="https://manosaba-nameplate.pages.dev/"
-               target="_blank" rel="noopener" data-i18n="np.info_about_site"></a>
+        <section class="info-panel" data-panel="about" role="tabpanel"
+                 id="np-panel-about" aria-labelledby="np-tab-about" hidden>
+          <div class="about-hero">
+            <img class="about-logo" id="np-about-logo" alt="" aria-hidden="true">
+            <div class="about-hero-text">
+              <div class="about-title-row">
+                <h3 class="about-title" data-i18n="np.about_product"></h3>
+                <!-- 与 app.js 中 NameplateMaker.version 保持一致 -->
+                <span class="about-version">v1.1.1</span>
+              </div>
+              <p class="about-author" data-i18n="np.info_about_author"></p>
+              <p class="info-note" data-i18n="np.about_tagline"></p>
+            </div>
           </div>
+
+          <div class="about-links">
+            <a class="link-card" href="https://github.com/paliku520/Manosaba-nameplate-maker"
+               target="_blank" rel="noopener">
+              <span class="link-card-name" data-i18n="np.info_about_repo"></span>
+              <span class="link-card-meta">github.com/paliku520</span>
+            </a>
+            <a class="link-card" href="https://github.com/paliku520/Manosaba-character-extracter"
+               target="_blank" rel="noopener">
+              <span class="link-card-name" data-i18n="np.info_about_origin"></span>
+              <span class="link-card-meta">Manosaba-character-extracter</span>
+            </a>
+            <a class="link-card" href="https://space.bilibili.com/511874938"
+               target="_blank" rel="noopener">
+              <span class="link-card-name" data-i18n="np.info_about_bili"></span>
+              <span class="link-card-meta">space.bilibili.com</span>
+            </a>
+          </div>
+
+          <div class="about-meta">
+            <div class="about-meta-item">
+              <h4 data-i18n="np.about_stack_title"></h4>
+              <p data-i18n="np.about_stack_text"></p>
+            </div>
+            <div class="about-meta-item">
+              <h4 data-i18n="np.about_credits_title"></h4>
+              <p data-i18n="np.about_credits_text"></p>
+            </div>
+          </div>
+
           <p class="info-note" data-i18n="np.info_about_note"></p>
         </section>
       </div>
