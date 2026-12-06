@@ -26,7 +26,9 @@
 
 - 按游戏内规则排版：**姓氏首字大 / 名字首字中 / 其余字小**（1.0em / 0.8em / 0.6em）
 - 底板 601 × 289；名字过长时只向右加宽画布（字号与基线不变），与原版后台一致
-- 两种游戏原版明朝体：`TsukushiMincho` / `SourceHanSerifSC`，字体行下方提示中文名字请使用 `SourceHanSerifSC`
+- 两种游戏原版明朝体：`TsukushiMincho` / `SourceHanSerifSC`
+- 字体下拉新增**「自动（跟随语言）」**（默认项）：中文界面 → `SourceHanSerifSC`，日文 / 英文界面 → `TsukushiMincho`；切换语言时自动切换字体，也可以随时手动指定
+- 字体本地缓存：首次下载后写入 Cache Storage，`localStorage` 只保存轻量元数据；再次打开直接读缓存，无需重复下载（详见下方「字体缓存」）
 
 ### 外观
 
@@ -71,6 +73,36 @@ python -m http.server 8000
 
 语言、主题与输入内容保存在浏览器 `localStorage`（键 `manosaba.nameplate.maker.v1`），
 不会上传到任何服务器。
+
+## 字体缓存
+
+字体文件合计约 36 MB，直接以 base64 塞进 `localStorage` 会立刻超出浏览器 5~10 MB 的配额，
+因此缓存拆成两层：
+
+| 层 | 存储内容 | 键 / 名称 |
+| --- | --- | --- |
+| `localStorage` | 元数据：哪些字体已缓存、字节数、缓存时间、加载状态 | `manosaba.nameplate.fontcache.v1` |
+| Cache Storage | 字体文件本体（`Response`） | `manosaba-fonts-v1` |
+
+- 加载时先查 Cache Storage；命中则直接构造 `FontFace`，未命中才下载并写入缓存。
+- 字体行下方显示缓存状态（数量 + 体积），旁边的「清除缓存」可删除缓存本体与元数据；
+  清除后当前页面仍可正常出图，下次打开会重新下载。
+- 在 `file://` 或不支持 `fetch` / Cache Storage 的环境中，自动降级为原来的 `FontFace url()`，
+  由浏览器自身的 HTTP 缓存负责，界面会显示「尚未缓存」。
+- 缓存写入失败（隐私模式、磁盘配额不足等）不会阻断渲染，只是下次仍需重新下载。
+
+### 自动字体选择
+
+`js/app.js` 的 `CONFIG.fontByLang` 定义了语言 → 字体映射：
+
+| 界面语言 | 自动选择的字体 |
+| --- | --- |
+| 中文（`zh_CN`） | `SourceHanSerifSC` |
+| 日本語（`ja_JP`） | `TsukushiMincho` |
+| English（`en_US`） | `TsukushiMincho` |
+
+默认字体选择为「自动」。在下拉里手动选过某个字体后，切换语言不会覆盖该选择；
+若目标字体恰好加载失败，会依次回退到推荐字体和第一个可用字体。
 
 ## 素材说明
 
@@ -123,8 +155,9 @@ manosaba-nameplate-maker/
 ├─ css/
 │  └─ style.css      # 主题变量、布局、下拉、模态与页脚样式
 ├─ js/
+│  ├─ font-cache.js  # 字体缓存（localStorage 元数据 + Cache Storage 本体）
 │  ├─ i18n.js        # 中 / 日 / 英文案与语言检测
-│  └─ app.js         # Canvas 渲染、颜色模态、导出、状态管理
+│  └─ app.js         # Canvas 渲染、字体自动选择、颜色模态、导出、状态管理
 ├─ assets/
 │  ├─ NamePlateBase.png
 │  ├─ favicon.ico
@@ -162,8 +195,12 @@ document.body.appendChild(canvas);
 | `NameplateMaker.copy()` | 把当前预览 PNG 复制到剪贴板 |
 | `NameplateMaker.save()` | 下载当前预览 PNG |
 | `NameplateMaker.getCanvas()` | 最近一次生成的画布 |
+| `NameplateMaker.getFont()` | `{ selected, effective }`：当前下拉值与解析后的实际字体 id |
+| `NameplateMaker.getFontCacheInfo()` | `{ count, bytes, total }`：已缓存字体数量与总体积 |
+| `NameplateMaker.clearFontCache()` | 清除字体缓存，返回 `{ ok, error }` |
 
 `render()` 在底板未加载或字体不可用时会抛错，调用前请先检查 `ready()`。
+`render({ font: 'auto' })` 或不传 `font` 时会按当前界面语言自动选字体。
 
 ## 与原桌面版的差异
 
@@ -177,7 +214,9 @@ document.body.appendChild(canvas);
 
 | 现象 | 处理方式 |
 | --- | --- |
-| 中文名字字形不对 | 在字体下拉中选择 `SourceHanSerifSC` |
+| 中文名字字形不对 | 默认「自动」会选 `SourceHanSerifSC`；也可在字体下拉中手动指定 |
+| 每次打开都要重新下载字体 | 确认是通过 `http(s)` 访问（如本地服务器 / GitHub Pages）；`file://` 下只能用浏览器自带缓存，无法写入 Cache Storage |
+| 想更新字体文件 | 点击字体行下方的「清除缓存」，或调用 `NameplateMaker.clearFontCache()` |
 | 「保存 / 复制」按钮不可用 | 先点击「生成预览」；资源加载完成前按钮同样保持禁用 |
 | 字体加载失败 | 确认 `assets/fonts/` 下的 `.otf` 文件存在 |
 | 复制图片失败 | 浏览器不支持时请改用「保存 PNG」 |

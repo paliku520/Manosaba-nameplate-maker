@@ -279,6 +279,40 @@ html[data-theme="light"] .theme-btn .icon-moon { display: flex; }
   transform: translateY(1px);
 }
 
+/* 字体缓存状态与清除按钮 */
+.np-cache-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -6px 0 0;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.np-cache-info {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.np-cache-clear {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  line-height: 1.6;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.np-cache-clear:hover { color: var(--accent); }
+.np-cache-clear:disabled { opacity: 0.45; cursor: default; }
+
 .np-label {
   color: var(--text-dim);
   font-size: 12px;

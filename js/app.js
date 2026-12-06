@@ -15,6 +15,7 @@
   'use strict';
 
   const i18n = window.MCE_I18N;
+  const fontCache = window.NP_FONT_CACHE;
   const t = (key, vars) => i18n.t(key, vars);
 
   const STORAGE_KEY = 'manosaba.nameplate.maker.v1';
@@ -41,6 +42,12 @@
         file: 'assets/fonts/SourceHanSerifSC.otf',
       },
     ],
+    // 「自动」模式下按界面语言挑选字体：中文用思源宋体，日文 / 英文用筑紫明朝
+    fontByLang: {
+      zh_CN: 'SourceHanSerifSC',
+      ja_JP: 'TsukushiMincho',
+      en_US: 'TsukushiMincho',
+    },
   };
 
   const LEVELS = ['surname_head', 'given_head', 'rest'];
@@ -91,7 +98,7 @@
     theme: 'dark',
     surname: '',
     given: '',
-    font: 'TsukushiMincho',
+    font: 'auto',
     headColor: '',
     fonts: [],
     baseImg: null,
@@ -219,6 +226,23 @@
 
   function fontDef(id) {
     return CONFIG.fonts.find((f) => f.id === id) || CONFIG.fonts[0];
+  }
+
+  /** 某语言推荐使用的字体 id */
+  function preferredFont(lang) {
+    return CONFIG.fontByLang[lang] || CONFIG.fonts[0].id;
+  }
+
+  /**
+   * 把 'auto' 解析成实际字体；目标字体没加载成功时依次回退到推荐字体、
+   * 第一个可用字体。显式指定的字体只要可用就优先使用。
+   */
+  function effectiveFont(requested) {
+    const wanted = requested == null ? state.font : requested;
+    if (wanted !== 'auto' && state.fonts.indexOf(wanted) >= 0) return wanted;
+    const recommended = preferredFont(i18n.lang);
+    if (state.fonts.indexOf(recommended) >= 0) return recommended;
+    return state.fonts[0] || recommended;
   }
 
   function fontSizeForLevel(level) {
@@ -568,7 +592,7 @@
   function renderCanvas(params) {
     if (!state.baseImg) throw new Error('Base plate is not loaded');
     const opts = params || {};
-    const fontId = opts.font || state.font;
+    const fontId = effectiveFont(opts.font);
     const def = CONFIG.fonts.find((f) => f.id === fontId);
     if (!def) throw new Error('Unknown font: ' + fontId);
     if (state.fonts.indexOf(def.id) < 0) throw new Error('Font is not available: ' + def.id);
@@ -606,6 +630,8 @@
     els.surname = document.getElementById('np-surname');
     els.given = document.getElementById('np-given');
     els.fontSlot = document.getElementById('np-font-dd');
+    els.cacheInfo = document.getElementById('np-cache-info');
+    els.cacheClear = document.getElementById('np-cache-clear');
     els.colorBtn = document.getElementById('np-color-btn');
     els.colorSwatch = document.getElementById('np-color-swatch');
     els.colorName = document.getElementById('np-color-name');
@@ -679,6 +705,20 @@
       : '';
   }
 
+  function formatBytes(bytes) {
+    if (!bytes) return '0 KB';
+    if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
+  function syncCacheInfo() {
+    if (!els.cacheInfo) return;
+    const summary = fontCache.getSummary();
+    els.cacheInfo.textContent = summary.count
+      ? t('np.cache_status', { count: summary.count, size: formatBytes(summary.bytes) })
+      : t('np.cache_none');
+  }
+
   function syncDirtyHint() {
     if (!els.dirtyHint) return;
     els.dirtyHint.hidden = !(state.lastRender && state.dirty);
@@ -708,6 +748,12 @@
     if (fontDrop) fontDrop.setDisabled(state.busy || !fontsReady);
   }
 
+  function fontOptionLabel(id) {
+    return id === 'auto'
+      ? t('np.font_auto') + ' · ' + fontDef(preferredFont(i18n.lang)).label
+      : fontDef(id).label;
+  }
+
   function buildFontSelect() {
     if (!fontDrop) return;
     if (!state.fonts.length) {
@@ -715,9 +761,10 @@
       fontDrop.setDisabled(true);
       return;
     }
-    if (state.fonts.indexOf(state.font) < 0) state.font = state.fonts[0];
+    const ids = ['auto'].concat(state.fonts.filter((id) => id !== 'auto'));
+    if (ids.indexOf(state.font) < 0) state.font = 'auto';
     fontDrop.setOptions(
-      state.fonts.map((id) => ({ value: id, label: fontDef(id).label })),
+      ids.map((id) => ({ value: id, label: fontOptionLabel(id) })),
       t('np.no_font')
     );
     fontDrop.setValue(state.font, true);
@@ -828,6 +875,7 @@
 
   function setLanguage(lang) {
     if (i18n.languages.indexOf(lang) < 0) return;
+    const previousFont = effectiveFont();
     i18n.setLang(lang);
     if (langDrop) {
       langDrop.setValue(lang, true);
@@ -839,6 +887,8 @@
     updateThemeButton();
     buildPalette();
     buildFontSelect();
+    if (effectiveFont() !== previousFont) markDirty();
+    syncCacheInfo();
     syncColorButton();
     syncStatus();
     if (state.busy) els.size.textContent = t('np.rendering');
@@ -1156,23 +1206,15 @@
   }
 
   async function loadFont(def) {
-    try {
-      if (loadedFaces.has(def.id)) return true;
-      if (typeof FontFace === 'undefined') throw new Error('FontFace API unavailable');
-      const face = new FontFace(def.family, 'url("' + def.file + '")', {
-        style: 'normal',
-        weight: '400',
-        display: 'block',
-      });
-      await face.load();
-      document.fonts.add(face);
-      await document.fonts.load(fontSpec(def, CONFIG.fontSize));
-      loadedFaces.add(def.id);
-      return true;
-    } catch (e) {
-      console.warn('[nameplate] font load failed:', def.id, e);
+    if (loadedFaces.has(def.id)) return true;
+    const result = await fontCache.loadFace(def, fontSpec(def, CONFIG.fontSize));
+    if (!result.ok) {
+      console.warn('[nameplate] font load failed:', def.id, result.error);
       return false;
     }
+    if (result.warn) console.warn('[nameplate]', result.warn);
+    loadedFaces.add(def.id);
+    return true;
   }
 
   async function bootstrap() {
@@ -1193,6 +1235,7 @@
 
     state.ready = !!state.baseImg && state.fonts.length > 0;
     buildFontSelect();
+    syncCacheInfo();
 
     if (baseError) {
       setStatus('np.base_failed', { msg: baseError.message }, 'error');
@@ -1210,7 +1253,10 @@
     const prefs = loadPrefs();
     if (typeof prefs.surname === 'string') state.surname = prefs.surname.slice(0, 16);
     if (typeof prefs.given === 'string') state.given = prefs.given.slice(0, 16);
-    if (typeof prefs.font === 'string') state.font = prefs.font;
+    if (typeof prefs.font === 'string'
+        && (prefs.font === 'auto' || CONFIG.fonts.some((f) => f.id === prefs.font))) {
+      state.font = prefs.font;
+    }
     if (typeof prefs.headColor === 'string') {
       state.headColor = parseColor(prefs.headColor) || '';
     }
@@ -1232,6 +1278,16 @@
     };
     onTextInput(els.surname, 'surname');
     onTextInput(els.given, 'given');
+
+    if (els.cacheClear) {
+      els.cacheClear.addEventListener('click', async () => {
+        const result = await fontCache.clear();
+        syncCacheInfo();
+        toast(result.ok ? t('np.cache_cleared')
+          : t('np.cache_clear_failed', { msg: result.error }),
+        result.ok ? 'success' : 'error');
+      });
+    }
 
     els.generate.addEventListener('click', generate);
     els.copy.addEventListener('click', copyPng);
@@ -1261,6 +1317,7 @@
     buildPalette();
     buildDropdowns();
     syncColorButton();
+    syncCacheInfo();
     updateActions();
     bindEvents();
     bindColorModal();
@@ -1273,13 +1330,21 @@
 
   // 供嵌入 / 自动化测试使用的轻量 API
   window.NameplateMaker = Object.freeze({
-    version: '1.0.0',
+    version: '1.1.0',
     ready: () => state.ready,
     render: (params) => renderCanvas(params || {}),
     generate,
     copy: copyPng,
     save: savePng,
     getCanvas: () => (state.lastRender ? state.lastRender.canvas : null),
+    /** 当前字体选择：selected 可能是 'auto'，effective 是实际使用的字体 id */
+    getFont: () => ({ selected: state.font, effective: effectiveFont() }),
+    getFontCacheInfo: () => fontCache.getSummary(),
+    clearFontCache: async () => {
+      const result = await fontCache.clear();
+      syncCacheInfo();
+      return result;
+    },
   });
 
   if (document.readyState === 'loading') {
