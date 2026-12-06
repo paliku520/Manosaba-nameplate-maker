@@ -15,7 +15,38 @@
   'use strict';
 
   const i18n = window.MCE_I18N;
-  const fontCache = window.NP_FONT_CACHE;
+
+  // 缓存脚本缺失 / 执行失败时，退回最原始的 FontFace url() 加载，
+  // 保证页面即使完全没有缓存能力也能正常使用。
+  const fontCache = window.NP_FONT_CACHE || {
+    isAvailable: () => false,
+    getInfo: () => null,
+    getSummary: () => ({ count: 0, bytes: 0, total: 0, fallback: true, available: false }),
+    clear: async () => ({ ok: false, error: 'font cache module unavailable' }),
+    loadFace: async (def, spec) => {
+      try {
+        if (typeof FontFace === 'undefined') throw new Error('FontFace API unavailable');
+        const face = new FontFace(def.family, 'url("' + def.file + '")', {
+          style: 'normal', weight: '400', display: 'block',
+        });
+        await face.load();
+        document.fonts.add(face);
+        if (spec) {
+          try { await document.fonts.load(spec); } catch (e) { /* 部分浏览器不支持 */ }
+        }
+        return {
+          ok: true, fromCache: false, cached: false, fallback: true,
+          bytes: 0, error: '', warn: '',
+        };
+      } catch (e) {
+        return {
+          ok: false, fromCache: false, cached: false, fallback: true,
+          bytes: 0, error: (e && e.message) || String(e), warn: '',
+        };
+      }
+    },
+  };
+
   const t = (key, vars) => i18n.t(key, vars);
 
   const STORAGE_KEY = 'manosaba.nameplate.maker.v1';
@@ -630,6 +661,8 @@
     els.surname = document.getElementById('np-surname');
     els.given = document.getElementById('np-given');
     els.fontSlot = document.getElementById('np-font-dd');
+    els.fontTip = document.getElementById('np-font-tip');
+    els.cacheChip = document.getElementById('np-cache-chip');
     els.cacheInfo = document.getElementById('np-cache-info');
     els.cacheClear = document.getElementById('np-cache-clear');
     els.colorBtn = document.getElementById('np-color-btn');
@@ -711,12 +744,36 @@
     return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   }
 
+  /** 字体提示：只保留一行，显示当前实际使用的字体 */
+  function syncFontHint() {
+    if (!els.fontTip) return;
+    const fontName = fontDef(effectiveFont()).label;
+    els.fontTip.textContent = state.font === 'auto'
+      ? t('np.font_hint', { font: fontName })
+      : t('np.font_hint_manual', { font: fontName });
+  }
+
+  /** 缓存状态：不可用时明确说明兜底方式，并隐藏没有意义的清除按钮 */
   function syncCacheInfo() {
     if (!els.cacheInfo) return;
     const summary = fontCache.getSummary();
-    els.cacheInfo.textContent = summary.count
-      ? t('np.cache_status', { count: summary.count, size: formatBytes(summary.bytes) })
-      : t('np.cache_none');
+    let text;
+    let showClear = false;
+
+    if (!summary.available || !fontCache.isAvailable()) {
+      text = t('np.cache_unavailable');
+    } else if (summary.count) {
+      text = t('np.cache_status', { size: formatBytes(summary.bytes) });
+      showClear = true;
+    } else if (summary.fallback) {
+      text = t('np.cache_fallback');
+    } else {
+      text = t('np.cache_none');
+    }
+
+    els.cacheInfo.textContent = text;
+    if (els.cacheChip) els.cacheChip.classList.toggle('is-off', !showClear);
+    if (els.cacheClear) els.cacheClear.hidden = !showClear;
   }
 
   function syncDirtyHint() {
@@ -749,9 +806,7 @@
   }
 
   function fontOptionLabel(id) {
-    return id === 'auto'
-      ? t('np.font_auto') + ' · ' + fontDef(preferredFont(i18n.lang)).label
-      : fontDef(id).label;
+    return id === 'auto' ? t('np.font_auto') : fontDef(id).label;
   }
 
   function buildFontSelect() {
@@ -769,6 +824,7 @@
     );
     fontDrop.setValue(state.font, true);
     fontDrop.setDisabled(state.busy);
+    syncFontHint();
   }
 
   function buildDropdowns() {
@@ -887,6 +943,7 @@
     updateThemeButton();
     buildPalette();
     buildFontSelect();
+    syncFontHint();
     if (effectiveFont() !== previousFont) markDirty();
     syncCacheInfo();
     syncColorButton();
@@ -1235,6 +1292,7 @@
 
     state.ready = !!state.baseImg && state.fonts.length > 0;
     buildFontSelect();
+    syncFontHint();
     syncCacheInfo();
 
     if (baseError) {
@@ -1317,6 +1375,7 @@
     buildPalette();
     buildDropdowns();
     syncColorButton();
+    syncFontHint();
     syncCacheInfo();
     updateActions();
     bindEvents();
@@ -1330,7 +1389,7 @@
 
   // 供嵌入 / 自动化测试使用的轻量 API
   window.NameplateMaker = Object.freeze({
-    version: '1.1.0',
+    version: '1.1.1',
     ready: () => state.ready,
     render: (params) => renderCanvas(params || {}),
     generate,

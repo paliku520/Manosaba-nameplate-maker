@@ -55,57 +55,70 @@
       cachedAt: result.fromCache ? (previous.cachedAt || Date.now())
         : (result.cached ? Date.now() : 0),
       checkedAt: Date.now(),
+      fallback: !!result.fallback,
       error: result.error ? String(result.error).slice(0, 200) : '',
     };
     writeMeta(meta);
   }
 
   /**
-   * 加载一个 FontFace，优先读 Cache Storage，未命中则下载并写入缓存。
+   * 加载一个 FontFace：优先读 Cache Storage，未命中则下载并写入缓存。
+   * 缓存链路任何一步失败（API 不可用 / 网络失败 / 配额不足）都会回退到
+   * 原始的 FontFace url() 方式，保证字体仍能加载、页面仍能出图。
    * @param {{id:string, family:string, file:string}} def
    * @param {string} spec document.fonts.load() 用的字体描述，例如 '136px "NP Tsukushi Mincho"'
-   * @returns {Promise<{ok:boolean, fromCache:boolean, cached:boolean, bytes:number, error:string, warn:string}>}
+   * @returns {Promise<{ok:boolean, fromCache:boolean, cached:boolean, fallback:boolean,
+   *                    bytes:number, error:string, warn:string}>}
    */
   async function loadFace(def, spec) {
     const result = {
-      ok: false, fromCache: false, cached: false, bytes: 0, error: '', warn: '',
+      ok: false, fromCache: false, cached: false, fallback: false,
+      bytes: 0, error: '', warn: '',
     };
 
     try {
       if (typeof FontFace === 'undefined') throw new Error('FontFace API unavailable');
 
-      let source;
-      if (!cacheable()) {
-        // file:// / 老浏览器：沿用 url()，由浏览器 HTTP 缓存处理
-        source = 'url("' + def.file + '")';
-      } else {
-        const key = cacheKey(def.file);
-        const cache = await caches.open(CACHE_NAME);
-        let response = null;
-        try { response = await cache.match(key); } catch (e) { response = null; }
+      let source = null;
+      if (cacheable()) {
+        try {
+          const key = cacheKey(def.file);
+          const cache = await caches.open(CACHE_NAME);
+          let response = null;
+          try { response = await cache.match(key); } catch (e) { response = null; }
 
-        if (response && response.ok) {
-          result.fromCache = true;
-          result.cached = true;
-          const copy = response.clone();
-          const buffer = await copy.arrayBuffer();
-          result.bytes = buffer.byteLength;
-          source = buffer;
-        } else {
-          response = await fetch(key, { cache: 'default' });
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          const copy = response.clone();
-          const buffer = await response.arrayBuffer();
-          result.bytes = buffer.byteLength;
-          source = buffer;
-          try {
-            await cache.put(key, copy);
+          if (response && response.ok) {
+            result.fromCache = true;
             result.cached = true;
-          } catch (e) {
-            // 配额不足等：不影响本次渲染，下次仍会重新下载
-            result.warn = 'cache write failed: ' + ((e && e.message) || e);
+            const copy = response.clone();
+            const buffer = await copy.arrayBuffer();
+            result.bytes = buffer.byteLength;
+            source = buffer;
+          } else {
+            response = await fetch(key, { cache: 'default' });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const copy = response.clone();
+            const buffer = await response.arrayBuffer();
+            result.bytes = buffer.byteLength;
+            source = buffer;
+            try {
+              await cache.put(key, copy);
+              result.cached = true;
+            } catch (e) {
+              // 配额不足等：不影响本次渲染，下次仍会重新下载
+              result.warn = 'cache write failed: ' + ((e && e.message) || e);
+            }
           }
+        } catch (e) {
+          result.warn = 'cache path failed: ' + ((e && e.message) || e);
         }
+      }
+
+      if (!source) {
+        // 兜底：file://、缓存 API 不可用、缓存与网络都失败时回到原始加载方式
+        source = 'url("' + def.file + '")';
+        result.fallback = true;
+        result.bytes = 0;
       }
 
       const face = new FontFace(def.family, source, {
@@ -140,11 +153,16 @@
       count: cached.length,
       bytes: cached.reduce((sum, entry) => sum + (entry.bytes || 0), 0),
       total: entries.length,
+      fallback: entries.some((entry) => entry && (entry.fallback || entry.error)),
+      available: cacheable(),
     };
   }
 
   /** 删除字体缓存本体与 localStorage 元数据；当前页面已加载的字体不受影响 */
   async function clear() {
+    if (!cacheable()) {
+      return { ok: false, error: 'font cache unavailable in this environment' };
+    }
     let error = '';
     if (typeof caches !== 'undefined') {
       try { await caches.delete(CACHE_NAME); }
@@ -158,6 +176,7 @@
   window.NP_FONT_CACHE = Object.freeze({
     META_KEY,
     CACHE_NAME,
+    isAvailable: cacheable,
     loadFace,
     getInfo,
     getSummary,
