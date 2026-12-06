@@ -241,12 +241,48 @@ html[data-theme="light"] .theme-btn .icon-moon { display: flex; }
 
 /* ── 主卡片 ───────────────────────────────────────────── */
 .card {
-  padding: 26px;
+  padding: 16px 26px 26px;
   margin-bottom: 26px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+}
+
+/* 卡片自带的设置入口：属于工作区，不放到页面工具条 */
+.card-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px 0 8px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.card-action:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.card-action svg { width: 14px; height: 14px; }
+
+.card-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .np-body {
@@ -568,6 +604,7 @@ html[data-theme="light"] .theme-btn .icon-moon { display: flex; }
 .np-input:focus-visible,
 .np-color-btn:focus-visible,
 .np-color-item:focus-visible,
+.info-btn:focus-visible,
 .theme-btn:focus-visible,
 .dd-trigger:focus-visible,
 .dd-option:focus-visible {
@@ -1287,7 +1324,7 @@ html[data-theme="light"] .about-logo {
 /* ── 响应式 ───────────────────────────────────────────── */
 @media (max-width: 820px) {
   .page { padding: 28px 16px 0; }
-  .card { padding: 20px; margin-bottom: 22px; }
+  .card { padding: 16px 20px 20px; margin-bottom: 22px; }
   .np-body { flex-direction: column; gap: 22px; }
   .np-form, .np-preview { flex: 1 1 auto; width: 100%; }
   .np-stage { min-height: 160px; }
